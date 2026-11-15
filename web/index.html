@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Merkzirkus</title>
+<style>
+:root {
+  --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px);
+  --bg: #12171E; --card: #1B222C; --line: #2A3441; --txt: #E8EDF2; --muted: #93A0AF;
+  --acc: #3FB6A8; --good: #4CC38A; --bad: #E5674F; --warn: #E0A93B; --fun: #F08A5D;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--txt);
+  font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+#app { max-width: 560px; margin: 0 auto; padding: calc(var(--sat) + 8px) 14px calc(var(--sab) + 28px); }
+header { display: flex; align-items: center; gap: 8px; height: 48px; }
+header h1 { font-size: 20px; margin: 0; flex: 1; }
+#back { background: none; border: 0; color: var(--txt); font-size: 30px; line-height: 1; padding: 0 12px 4px 0; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin: 10px 0; }
+.card h2 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.muted { color: var(--muted); } .small { font-size: 13px; } .good { color: var(--good); } .bad { color: var(--bad); }
+.big { font-size: 28px; font-weight: 700; } .center { text-align: center; }
+button, .chip { font: inherit; color: var(--txt); background: #26303D; border: 1px solid var(--line); border-radius: 11px; padding: 10px 12px; }
+button.primary { background: var(--acc); border-color: var(--acc); color: #06201D; font-weight: 700; }
+button.block { display: block; width: 100%; margin-top: 8px; }
+button.ghost { background: none; }
+.chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.chip.on { background: var(--acc); border-color: var(--acc); color: #06201D; font-weight: 600; }
+.row { display: flex; gap: 8px; align-items: center; } .row > .grow { flex: 1; min-width: 0; }
+.games { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.games button { text-align: left; padding: 12px; }
+.games .ic { font-size: 30px; line-height: 1.1; display: block; }
+.games .lv { display: block; font-size: 12px; color: var(--muted); }
+input[type=text] { font: inherit; color: var(--txt); background: #0E1319; border: 1px solid var(--line); border-radius: 10px; padding: 10px; width: 100%; }
+label.f { display: block; margin: 10px 0 4px; font-size: 13px; color: var(--muted); }
+ul { margin: 6px 0; padding-left: 20px; } li { margin: 4px 0; }
+.digits { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 10px 0; text-align: center; }
+.digits div { background: #0E1319; border-radius: 10px; padding: 6px 2px; font-size: 12px; color: var(--muted); }
+.digits b { display: block; font-size: 22px; color: var(--txt); } .digits i { font-style: normal; font-size: 24px; display: block; }
+
+/* Spiel: Vollbild */
+#play { position: fixed; inset: 0; z-index: 10; background: var(--bg); display: flex; flex-direction: column;
+  padding: calc(var(--sat) + 6px) 14px calc(var(--sab) + 14px); touch-action: manipulation; }
+#play[hidden], #modal[hidden] { display: none; }
+#p-top { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+#p-close { background: none; border: 0; font-size: 28px; padding: 0 10px 4px 0; }
+#p-title { flex: 1; font-weight: 700; font-size: 18px; } #p-lvl { font-size: 13px; color: var(--muted); }
+#p-body { flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 0; overflow-y: auto; }
+.emo { font-size: 84px; line-height: 1.1; text-align: center; } .emo.mid { font-size: 56px; }
+.word { font-size: 26px; font-weight: 700; text-align: center; }
+.tip { margin: 14px auto 0; max-width: 340px; text-align: center; color: var(--fun); font-weight: 600; }
+.tiles { display: grid; gap: 7px; margin: 12px 0; }
+.tiles button { padding: 8px 2px; font-size: 13px; line-height: 1.2; position: relative; min-height: 64px; }
+.tiles button i { font-style: normal; font-size: 30px; display: block; line-height: 1.15; }
+.tiles button.done { opacity: .3; } .tiles button.err { background: #4A2622; border-color: var(--bad); }
+.tiles button.ok { background: #1E3B2E; border-color: var(--good); } .tiles button.lit { background: var(--acc); border-color: var(--acc); }
+.tiles button em { position: absolute; top: 2px; right: 6px; font-style: normal; font-size: 11px; color: var(--muted); }
+.cells button { min-height: 0; aspect-ratio: 1; font-size: 30px; padding: 0; }
+.opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+.opts button { padding: 14px 6px; font-size: 17px; } .opts button i { font-style: normal; font-size: 30px; display: block; }
+.keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.keys button { font-size: 22px; padding: 13px 0; }
+.typed { font-size: 34px; font-weight: 700; text-align: center; letter-spacing: .1em; min-height: 52px; font-variant-numeric: tabular-nums; }
+.prog { text-align: center; color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+.sol { background: #0E1319; border-radius: 10px; padding: 8px 10px; margin-top: 10px; font-size: 15px; text-align: center; line-height: 1.7; }
+#modal { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.6); display: flex; align-items: flex-end; justify-content: center; }
+#modal > div { background: var(--card); width: 100%; max-width: 560px; border-radius: 16px 16px 0 0; padding: 16px 16px calc(var(--sab) + 16px); }
+#modal h3 { margin: 0 0 6px; }
+.btns { display: flex; gap: 8px; margin-top: 12px; } .btns button { flex: 1; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header><button id="back" aria-label="Zurück">‹</button><h1 id="title">Merkzirkus</h1></header>
+  <main id="view"></main>
+</div>
+<div id="play" hidden>
+  <div id="p-top"><button id="p-close" aria-label="Schließen">‹</button><span id="p-title"></span><span id="p-lvl"></span></div>
+  <div id="p-body"></div>
+</div>
+<div id="modal" hidden><div id="modal-in"></div></div>
+
+<script>
+'use strict';
+// =====================================================================
+// Merkzirkus: Gedaechtnistraining fuer Kinder und Erwachsene.
+// Vier Merktechniken der Gedaechtnissportler (verrueckte Bilder und
+// Geschichten) und drei schraege Merkaufgaben. Mehrere Spieler, Alter und
+// Stufe je Spiel. Details in README.md.
+// Aufbau: Daten -> Inhalte -> Regeln (rein) -> Bausteine des Ablaufs
+//         -> Spiele -> Ansichten -> Selbsttest (mzTests, ?debug=1).
+// =====================================================================
+const $ = id => document.getElementById(id);
+
+// ---------------------------------------------------------------- Daten
+const K = { db: 'merkzirkus.data.v1' };
+let saveOk = true;
+function load(k, fb) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? fb : v; } catch (e) { return fb; } }
+const db = Object.assign({ schema: 1, profiles: [], cur: null }, load(K.db, {}));
+function save() { try { localStorage.setItem(K.db, JSON.stringify(db)); } catch (e) { saveOk = false; } }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+// Altersgruppen: Einstiegsstufe und Zeitfaktor fuer alles, was von selbst ablaeuft.
+const AGES = { k1: { name: 'Kind 6–9', start: 1, t: 1.4 }, k2: { name: 'Kind 10–13', start: 2, t: 1.15 }, e: { name: 'Ab 14 und Erwachsene', start: 3, t: 1 } };
+function prof() { return db.profiles.find(p => p.id === db.cur) || null; }
+function lvl(p, g) { return p.levels[g] || AGES[p.age].start; }
+function isKid(p) { return p.age !== 'e'; }
+
+// ---------------------------------------------------------------- Inhalte
+const OBJ = [['🍌', 'Banane'], ['🐘', 'Elefant'], ['🚀', 'Rakete'], ['🧦', 'Socke'], ['🎩', 'Zylinder'], ['🐙', 'Krake'], ['🍕', 'Pizza'], ['🚲', 'Fahrrad'],
+  ['🦷', 'Zahn'], ['🎺', 'Trompete'], ['🧀', 'Käse'], ['🐧', 'Pinguin'], ['🪜', 'Leiter'], ['🌵', 'Kaktus'], ['🛁', 'Badewanne'], ['🦖', 'Dino'],
+  ['🎈', 'Luftballon'], ['🥁', 'Trommel'], ['🧲', 'Magnet'], ['🍦', 'Eis'], ['🐸', 'Frosch'], ['⚓', 'Anker'], ['🧹', 'Besen'], ['🍄', 'Pilz'],
+  ['🚜', 'Traktor'], ['👑', 'Krone'], ['🐌', 'Schnecke'], ['🔔', 'Glocke'], ['🧊', 'Eiswürfel'], ['🦉', 'Eule'], ['🥕', 'Karotte'], ['🪁', 'Drachen'],
+  ['🐝', 'Biene'], ['⏰', 'Wecker'], ['🧸', 'Teddy'], ['🌋', 'Vulkan'], ['🥨', 'Brezel'], ['🦀', 'Krabbe'], ['🎻', 'Geige'], ['🪣', 'Eimer'],
+  ['🐢', 'Schildkröte'], ['🍉', 'Melone'], ['🧨', 'Böller'], ['🛼', 'Rollschuh'], ['🦒', 'Giraffe'], ['🔦', 'Taschenlampe'], ['🥚', 'Ei'], ['🪑', 'Stuhl']];
+const TIPPS = ['Mach es riesengroß!', 'Lass es explodieren!', 'Lass es tanzen und singen!', 'Mach es eklig und klebrig!', 'Lass es durch die Luft fliegen!',
+  'Gib ihm eine quietschige Stimme!', 'Mach es knallbunt!', 'Lass es fürchterlich stinken!', 'Mach tausend winzige davon!', 'Lass es dich kitzeln!',
+  'Lass es schmelzen und tropfen!', 'Setz ihm einen Hut auf!'];
+// Zahl-Form-System: jede Ziffer sieht aus wie ihr Bild.
+const ZIFF = [['🥚', 'Ei'], ['🕯️', 'Kerze'], ['🦢', 'Schwan'], ['🔱', 'Dreizack'], ['⛵', 'Segel'], ['🖐️', 'Hand'], ['🐘', 'Rüssel'], ['🚩', 'Fahne'], ['⛄', 'Schneemann'], ['🎈', 'Ballon']];
+const ROUTE = [['🦶', 'Füße'], ['🦵', 'Knie'], ['👖', 'Hosentasche'], ['🫃', 'Bauch'], ['🖐️', 'Hände'], ['💪', 'Arme'], ['👄', 'Mund'], ['👃', 'Nase'], ['👀', 'Augen'], ['💇', 'Haare']];
+const NAMEN = [['Fuchs', '🦊'], ['Vogel', '🐦'], ['Wolf', '🐺'], ['Berg', '⛰️'], ['Koch', '🍳'], ['Bäcker', '🥨'], ['Fischer', '🎣'], ['König', '👑'], ['Rose', '🌹'], ['Baum', '🌳'],
+  ['Stern', '⭐'], ['Hahn', '🐓'], ['Schneider', '✂️'], ['Jäger', '🏹'], ['Winter', '❄️'], ['Sommer', '☀️'], ['Schmied', '🔨'], ['Bauer', '🚜'], ['Schuster', '👞'], ['Engel', '👼'],
+  ['Hase', '🐇'], ['Blume', '🌼'], ['Schlüter', '🔑'], ['Glocke', '🔔']];
+const FACES = [['👩‍🦰', 'Frau'], ['👨‍🦳', 'Herr'], ['🧔', 'Herr'], ['👩‍🦱', 'Frau'], ['👱‍♂️', 'Herr'], ['👵', 'Frau'], ['👴', 'Herr'], ['👨‍🦲', 'Herr'], ['👩‍🦳', 'Frau'], ['👨‍🦰', 'Herr'],
+  ['👱‍♀️', 'Frau'], ['🧕', 'Frau'], ['👳‍♂️', 'Herr'], ['🤠', 'Herr'], ['👩', 'Frau'], ['👨', 'Herr'], ['🧑‍🦱', 'Herr'], ['👩‍🦲', 'Frau']];
+
+// ---------------------------------------------------------------- Regeln (rein)
+function shuffle(a, rnd) { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)), t = b[i]; b[i] = b[j]; b[j] = t; } return b; }
+function sample(a, n, rnd) { return shuffle(a, rnd).slice(0, n); }
+function levelStep(l, ok) { return clamp(l + (ok ? 1 : -1), 1, 10); }
+// Umfang je Stufe
+const N = {
+  kette: l => 3 + l,                                   // Woerter
+  zahlen: l => l + 1,                                  // Ziffern (ab Stufe 3; darunter Bilder-Quiz)
+  route: l => Math.min(10, 2 + l),                     // Stationen
+  namen: l => Math.min(9, 2 + Math.ceil(l * 0.7)),     // Gesichter
+  rueck: l => 2 + l,                                   // Laenge der Kette
+  anders: l => [4, 4, 6, 6, 9, 9, 12, 12, 16, 16][l - 1],  // Felder
+  wegGrid: l => l <= 3 ? 3 : l <= 7 ? 4 : 5, weg: l => 2 + l,
+};
+// Wann gilt eine Runde als geschafft (dann geht es eine Stufe hoeher)?
+const PASS = {
+  kette: (n, errors) => errors <= Math.max(1, Math.floor(n / 6)),
+  quiz: (n, right) => right >= n - 1,
+  zahlen: (target, typed) => target === typed,
+  route: (n, right) => right >= n - (n > 5 ? 1 : 0),
+  namen: (n, right) => right >= n - (n > 5 ? 1 : 0),
+  rueck: (n, errors) => errors === 0,
+  anders: (n, right) => right >= 2,
+  weg: (n, errors) => errors === 0,
+};
+function cols(n) { return n <= 4 ? 2 : n <= 9 ? 3 : 4; }
+// Eine Runde vorbereiten. rnd = Zufallsquelle (im Test fest).
+function makeRound(g, l, rnd) {
+  if (g === 'kette') { const s = sample(OBJ, N.kette(l) + (l >= 5 ? 2 : 0), rnd); return { items: s.slice(0, N.kette(l)), extra: s.slice(N.kette(l)) }; }
+  if (g === 'zahlen') { if (l < 3) return { quiz: shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], rnd) }; let s = ''; while (s.length < N.zahlen(l)) s += Math.floor(rnd() * 10); return { num: s }; }
+  if (g === 'route') { const n = N.route(l), s = sample(OBJ, n + 3, rnd); return { stations: ROUTE.slice(0, n), items: s.slice(0, n), extra: s.slice(n), order: l >= 5 ? shuffle(ROUTE.slice(0, n).map((x, i) => i), rnd) : ROUTE.slice(0, n).map((x, i) => i) }; }
+  if (g === 'namen') { const n = N.namen(l), f = sample(FACES, n, rnd), nm = sample(NAMEN, n + 5, rnd); return { people: f.map((x, i) => ({ face: x[0], anrede: x[1], name: nm[i][0], bild: nm[i][1] })), extra: nm.slice(n).map(x => x[0]), order: shuffle(f.map((x, i) => i), rnd) }; }
+  if (g === 'rueck') return { items: sample(OBJ, N.rueck(l), rnd) };
+  if (g === 'anders') { const n = N.anders(l), out = []; for (let k = 0; k < 3; k++) { const s = sample(OBJ, n + 1, rnd); out.push({ cells: s.slice(0, n), pos: Math.floor(rnd() * n), neu: s[n] }); } return { grids: out }; }
+  if (g === 'weg') { const gr = N.wegGrid(l), all = []; for (let i = 0; i < gr * gr; i++) all.push(i); return { grid: gr, path: sample(all, N.weg(l), rnd) }; }
+  return null;
+}
+// Vier Antwortmoeglichkeiten: die richtige plus drei falsche, gemischt.
+function options(right, pool, n, rnd) { return shuffle([right].concat(sample(pool.filter(x => x !== right), n - 1, rnd)), rnd); }
+
+// ---------------------------------------------------------------- Bausteine des Ablaufs
+const G = { active: false, token: 0, game: null, level: 1 };
+const body = html => { $('p-body').innerHTML = html; };
+function later(ms, fn) { const tok = G.token; setTimeout(() => { if (G.active && tok === G.token) fn(); }, ms); }
+function tip(i) { return TIPPS[(i * 5 + G.token) % TIPPS.length]; }
+let actx = null;
+function beep(freq, dur) {
+  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume();
+    const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime; o.frequency.value = freq; g.gain.setValueAtTime(0.1, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + dur); } catch (e) {}
+}
+// Karten in eigenem Tempo durchblaettern, danach done().
+function memorize(cards, done) {
+  let i = 0;
+  const show = () => {
+    body('<div class="prog">' + (i + 1) + ' von ' + cards.length + '</div>' + cards[i] +
+      '<div class="row" style="margin-top:18px">' + (i ? '<button id="m-back">‹</button>' : '') + '<button class="primary grow" id="m-next">' + (i < cards.length - 1 ? 'Weiter' : 'Gemerkt – abfragen') + '</button></div>');
+    if (i) $('m-back').onclick = () => { i--; show(); };
+    $('m-next').onclick = () => { if (i < cards.length - 1) { i++; show(); } else done(); };
+  };
+  show();
+}
+// Etwas laeuft von selbst ab: Karten nacheinander fuer je ms Millisekunden.
+function autoSeq(cards, ms, done) {
+  let i = 0; const step = () => { if (i >= cards.length) { body('<div class="emo mid">🤔</div>'); later(350, done); return; } body(cards[i]); i++; later(ms, step); }; step();
+}
+// Kacheln in der richtigen Reihenfolge antippen. done(Fehlerzahl).
+function orderRecall(head, tilesArr, seq, done) {
+  let next = 0, errors = 0;
+  body('<div class="prog">' + head + '</div><div class="tiles" id="tl" style="grid-template-columns:repeat(' + cols(tilesArr.length) + ',1fr)">' +
+    tilesArr.map((x, i) => '<button data-i="' + i + '"><i>' + x[0] + '</i>' + esc(x[1]) + '</button>').join('') + '</div><div class="prog" id="tl-n"></div>');
+  const upd = () => { $('tl-n').textContent = next + ' von ' + seq.length; }; upd();
+  $('tl').addEventListener('pointerdown', e => {
+    const b = e.target.closest('button'); if (!b || b.classList.contains('done')) return; e.preventDefault();
+    if (tilesArr[+b.dataset.i] !== seq[next]) { errors++; b.classList.add('err'); setTimeout(() => b.classList.remove('err'), 300); beep(200, 0.12); return; }
+    b.classList.add('done'); b.insertAdjacentHTML('beforeend', '<em>' + (next + 1) + '</em>'); next++; upd(); beep(660, 0.05);
+    if (next >= seq.length) later(350, () => done(errors));
+  });
+}
+// Fragen mit Auswahl nacheinander. qs: [{html, opts: [{html, ok}]}]. done(Zahl der richtigen).
+function choiceRecall(qs, done) {
+  let i = 0, right = 0;
+  const show = () => {
+    const q = qs[i];
+    body('<div class="prog">' + (i + 1) + ' von ' + qs.length + '</div>' + q.html + '<div class="opts">' + q.opts.map((o, k) => '<button data-k="' + k + '">' + o.html + '</button>').join('') + '</div>');
+    $('p-body').querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
+      if ($('p-body').querySelector('.ok,.err')) return;
+      const o = q.opts[+b.dataset.k]; if (o.ok) { right++; beep(660, 0.06); } else beep(200, 0.15);
+      $('p-body').querySelectorAll('[data-k]').forEach(x => { if (q.opts[+x.dataset.k].ok) x.classList.add('ok'); }); if (!o.ok) b.classList.add('err');
+      later(o.ok ? 500 : 1200, () => { i++; if (i < qs.length) show(); else done(right); });
+    });
+  };
+  show();
+}
+function keypad(head, len, done) {
+  let typed = '';
+  body('<div class="prog">' + head + '</div><div class="typed" id="ty">&nbsp;</div><div class="keys">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0].map(k => '<button data-k="' + k + '">' + k + '</button>').join('') + '</div>');
+  $('p-body').querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
+    if (typed.length >= len) return;
+    if (b.dataset.k === '⌫') typed = typed.slice(0, -1); else typed += b.dataset.k;
+    $('ty').textContent = typed || ' '; if (typed.length >= len) later(250, () => done(typed));
+  });
+}
+// Runde auswerten: Stufe anpassen, Sterne gutschreiben, Ergebnis zeigen.
+function finishRound(ok, summary, solution) {
+  const p = prof(), g = G.game, old = G.level, neu = levelStep(old, ok);
+  p.levels[g] = neu; const st = p.stats[g] || (p.stats[g] = { n: 0, ok: 0, best: 0 });
+  st.n++; if (ok) { st.ok++; st.best = Math.max(st.best, old); p.stars += old; }
+  save(); G.token++; beep(ok ? 880 : 300, ok ? 0.25 : 0.3);
+  body('<div class="center"><div class="emo mid">' + (ok ? '🎉' : '🙃') + '</div><div class="big">' + (ok ? 'Geschafft!' : 'Knapp daneben') + '</div><div class="muted">' + summary + '</div>' +
+    '<div class="muted small" style="margin-top:6px">' + (neu > old ? 'Weiter mit Stufe ' + neu + ' · +' + old + ' ⭐' : neu < old ? 'Nächste Runde eine Stufe leichter (' + neu + ')' : ok ? 'Höchste Stufe gehalten · +' + old + ' ⭐' : 'Stufe ' + neu + ' bleibt') + '</div></div>' +
+    (solution ? '<div class="sol">' + solution + '</div>' : '') + '<button class="primary block" id="r-again">Noch eine Runde</button><button class="block" id="r-done">Fertig</button>');
+  $('r-again').onclick = () => startGame(g, true); $('r-done').onclick = () => history.back();
+}
+
+// ---------------------------------------------------------------- Spiele
+const GAMES = {
+  kette: { name: 'Geschichten-Kette', icon: '🔗', kind: 't',
+    kurz: 'Eine Liste merken, indem du daraus eine verrückte Geschichte baust.',
+    k: 'Du sollst dir Dinge in der richtigen Reihenfolge merken. Der Trick: Erfinde eine total verrückte Geschichte, in der ein Ding das nächste trifft. Je alberner, desto besser bleibt es im Kopf!',
+    e: 'Verbinde jedes Wort mit dem nächsten zu einem Bild: übertrieben, bewegt, mit Geräusch, Geruch oder Ekel. Das Gehirn behält Ungewöhnliches viel besser als Listen. Geh die Kette beim Abrufen Glied für Glied durch.',
+    run(R, l) {
+      const cards = R.items.map((x, i) => '<div class="emo">' + x[0] + '</div><div class="word">' + esc(x[1]) + '</div>' +
+        (i ? '<div class="tip">Verbinde mit ' + R.items[i - 1][0] + ' ' + esc(R.items[i - 1][1]) + ':<br>' + tip(i) + '</div>' : '<div class="tip">Damit fängt deine Geschichte an.</div>'));
+      memorize(cards, () => orderRecall('Tippe die Dinge in der Reihenfolge deiner Geschichte an', shuffle(R.items.concat(R.extra), Math.random), R.items, errors =>
+        finishRound(PASS.kette(R.items.length, errors), R.items.length + ' Dinge, ' + errors + ' Fehlgriffe', R.items.map(x => x[0]).join(' → '))));
+    } },
+  zahlen: { name: 'Zahlen-Bilder', icon: '🔢', kind: 't',
+    kurz: 'Zahlen merken, indem jede Ziffer ein Bild wird.',
+    k: 'Zahlen sind langweilig, Bilder nicht! Jede Ziffer sieht aus wie ein Ding: Die 2 ist ein Schwan, die 8 ein Schneemann. Aus einer Zahl wird so eine kleine Bildergeschichte.',
+    e: 'Jede Ziffer bekommt ein festes Bild nach ihrer Form. Eine PIN oder Telefonnummer wird damit zu einer kurzen Szene, die du wie in der Geschichten-Kette verknüpfst. Erst die zehn Bilder sicher lernen (Stufe 1 und 2), dann Zahlen merken.',
+    extra: () => '<div class="digits">' + ZIFF.map((z, i) => '<div><b>' + i + '</b><i>' + z[0] + '</i>' + z[1] + '</div>').join('') + '</div>',
+    run(R, l) {
+      if (R.quiz) {
+        choiceRecall(R.quiz.map(d => ({ html: '<div class="center muted">Welches Bild gehört zur</div><div class="emo">' + d + '</div>',
+          opts: options(d, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], 4, Math.random).map(x => ({ html: '<i>' + ZIFF[x][0] + '</i>' + ZIFF[x][1], ok: x === d })) })),
+          right => finishRound(PASS.quiz(10, right), right + ' von 10 Bildern richtig', ''));
+        return;
+      }
+      const ds = R.num.split('').map(Number);
+      memorize(['<div class="typed">' + R.num + '</div><div class="center" style="font-size:38px;line-height:1.5">' + ds.map(d => ZIFF[d][0]).join(' ') + '</div>' +
+        '<div class="muted small center">' + ds.map(d => ZIFF[d][1]).join(' · ') + '</div><div class="tip">Bau aus den Bildern eine Geschichte.<br>' + tip(1) + '</div>'],
+        () => keypad('Wie hieß die Zahl?', R.num.length, typed => finishRound(PASS.zahlen(R.num, typed), R.num.length + ' Ziffern', 'Richtig: ' + R.num + (typed !== R.num ? '<br>Du: ' + typed : ''))));
+    } },
+  route: { name: 'Körper-Route', icon: '🧍', kind: 't',
+    kurz: 'Dinge an festen Stellen deines Körpers ablegen und dort wieder abholen.',
+    k: 'Dein Körper ist eine Merk-Straße: Füße, Knie, Hosentasche, Bauch … An jede Stelle klebst du in Gedanken ein Ding, so verrückt wie möglich. Später gehst du die Stellen ab und findest alles wieder.',
+    e: 'Das ist die Loci-Methode, die älteste Merktechnik: feste Orte in fester Reihenfolge, an jedem Ort ein übertriebenes Bild. Die Körper-Route hast du immer dabei; mit der eigenen Wohnung als Route funktioniert es genauso und mit mehr Plätzen.',
+    extra: () => '<div class="sol">' + ROUTE.map(s => s[0] + ' ' + s[1]).join(' → ') + '</div>',
+    run(R, l) {
+      const cards = R.stations.map((s, i) => '<div class="center muted">Station ' + (i + 1) + '</div><div class="emo mid">' + s[0] + ' ← ' + R.items[i][0] + '</div><div class="word">' + esc(s[1]) + ': ' + esc(R.items[i][1]) + '</div><div class="tip">' + tip(i) + '</div>');
+      const pool = R.items.concat(R.extra);
+      memorize(cards, () => choiceRecall(R.order.map(i => ({ html: '<div class="center muted">Was war hier?</div><div class="emo mid">' + R.stations[i][0] + '</div><div class="word">' + esc(R.stations[i][1]) + '</div>',
+        opts: options(R.items[i], pool, 4, Math.random).map(x => ({ html: '<i>' + x[0] + '</i>' + esc(x[1]), ok: x === R.items[i] })) })),
+        right => finishRound(PASS.route(R.items.length, right), right + ' von ' + R.items.length + ' Stationen richtig', R.stations.map((s, i) => s[0] + R.items[i][0]).join('  '))));
+    } },
+  namen: { name: 'Namen & Gesichter', icon: '🧑', kind: 't',
+    kurz: 'Namen behalten, indem du dem Gesicht ein Bild aufsetzt.',
+    k: 'Namen vergisst man schnell. Mach aus dem Namen ein Bild und setz es der Person auf den Kopf: Frau Fuchs bekommt einen Fuchs als Mütze!',
+    e: 'Der Name wird zu einem Bild, das Bild wird an ein auffälliges Merkmal des Gesichts geheftet. Bei echten Namen ohne Bedeutung hilft ein Klang-Bild (Meier → Eimer). Hier üben wir mit Namen, die schon Bilder sind.',
+    run(R, l) {
+      const cards = R.people.map((p, i) => '<div class="emo">' + p.face + '</div><div class="word">' + p.anrede + ' ' + esc(p.name) + '</div><div class="tip">Merkbild ' + p.bild + ': setz es auf das Gesicht.<br>' + tip(i) + '</div>');
+      const pool = R.people.map(p => p.name).concat(R.extra);
+      memorize(cards, () => choiceRecall(R.order.map(i => ({ html: '<div class="center muted">Wie heißt diese Person?</div><div class="emo">' + R.people[i].face + '</div>',
+        opts: options(R.people[i].name, pool, 4, Math.random).map(x => ({ html: esc(x), ok: x === R.people[i].name })) })),
+        right => finishRound(PASS.namen(R.people.length, right), right + ' von ' + R.people.length + ' Namen richtig', R.people.map(p => p.face + ' ' + p.name).join(' · '))));
+    } },
+  rueck: { name: 'Rückwärts-Kette', icon: '🔄', kind: 'a',
+    kurz: 'Dinge blitzen nacheinander auf. Tippe sie rückwärts an.',
+    k: 'Pass auf, was nacheinander kommt, und tippe es dann andersherum an: das Letzte zuerst!', e: 'Trainiert das Arbeitsgedächtnis: Reihenfolge halten und im Kopf umdrehen. Tipp: bau schon beim Zusehen eine Mini-Geschichte.',
+    run(R, l) {
+      const p = prof();
+      autoSeq(R.items.map(x => '<div class="emo">' + x[0] + '</div><div class="word">' + esc(x[1]) + '</div>'), Math.round(900 * AGES[p.age].t), () =>
+        orderRecall('Rückwärts antippen: das Letzte zuerst', shuffle(R.items, Math.random), R.items.slice().reverse(), errors =>
+          finishRound(PASS.rueck(R.items.length, errors), R.items.length + ' Dinge, ' + errors + ' Fehlgriffe', R.items.slice().reverse().map(x => x[0]).join(' → '))));
+    } },
+  anders: { name: 'Was ist anders?', icon: '🕵️', kind: 'a',
+    kurz: 'Ein Bild kurz ansehen. Dann wurde heimlich ein Feld getauscht.',
+    k: 'Schau dir die Bilder gut an. Gleich verschwindet alles, und wenn es wiederkommt, ist ein Bild ausgetauscht. Findest du es?', e: 'Trainiert das visuelle Gedächtnis. Tipp: nicht jedes Feld einzeln lernen, sondern das Ganze als ein Bild mit Zeilen und Ecken.',
+    run(R, l) {
+      const p = prof(); let k = 0, right = 0;
+      const grid = (cells, cls) => '<div class="tiles cells" id="tl" style="grid-template-columns:repeat(' + cols(cells.length) + ',1fr)">' + cells.map((x, i) => '<button data-i="' + i + '" class="' + (cls || '') + '">' + x[0] + '</button>').join('') + '</div>';
+      const one = () => {
+        const gr = R.grids[k];
+        body('<div class="prog">Bild ' + (k + 1) + ' von 3 · gut ansehen</div>' + grid(gr.cells));
+        later(Math.round((2500 + gr.cells.length * 350) * AGES[p.age].t), () => {
+          body('<div class="emo mid">🙈</div>');
+          later(700, () => {
+            const changed = gr.cells.slice(); changed[gr.pos] = gr.neu;
+            body('<div class="prog">Welches Feld ist neu?</div>' + grid(changed));
+            $('tl').addEventListener('pointerdown', e => {
+              const b = e.target.closest('button'); if (!b || $('tl').querySelector('.ok')) return; e.preventDefault();
+              const hit = +b.dataset.i === gr.pos; if (hit) { right++; beep(660, 0.06); } else { b.classList.add('err'); beep(200, 0.15); }
+              $('tl').querySelector('[data-i="' + gr.pos + '"]').classList.add('ok');
+              later(hit ? 600 : 1300, () => { k++; if (k < 3) one(); else finishRound(PASS.anders(3, right), right + ' von 3 gefunden', ''); });
+            });
+          });
+        });
+      };
+      one();
+    } },
+  weg: { name: 'Leuchtweg', icon: '✨', kind: 'a',
+    kurz: 'Felder leuchten nacheinander auf. Tippe denselben Weg nach.',
+    k: 'Die Felder leuchten der Reihe nach auf. Merk dir den Weg und tippe ihn genauso nach!', e: 'Trainiert das räumliche Arbeitsgedächtnis. Tipp: sieh den Weg als eine Form oder Linie, nicht als einzelne Punkte.',
+    run(R, l) {
+      const p = prof(), n = R.grid * R.grid, ms = Math.round(650 * AGES[p.age].t);
+      const draw = lit => '<div class="tiles cells" id="tl" style="grid-template-columns:repeat(' + R.grid + ',1fr)">' + Array.from({ length: n }, (x, i) => '<button data-i="' + i + '" class="' + (i === lit ? 'lit' : '') + '"></button>').join('') + '</div>';
+      let i = 0;
+      const step = () => {
+        if (i >= R.path.length) {
+          let next = 0, errors = 0; body('<div class="prog">Tippe den Weg nach</div>' + draw(-1));
+          $('tl').addEventListener('pointerdown', e => {
+            const b = e.target.closest('button'); if (!b || next >= R.path.length) return; e.preventDefault();
+            if (+b.dataset.i !== R.path[next]) { errors++; b.classList.add('err'); setTimeout(() => b.classList.remove('err'), 300); beep(200, 0.12); return; }
+            b.classList.add('lit'); setTimeout(() => b.classList.remove('lit'), 250); next++; beep(500 + next * 40, 0.05);
+            if (next >= R.path.length) later(400, () => finishRound(PASS.weg(R.path.length, errors), R.path.length + ' Felder, ' + errors + ' Fehlgriffe', ''));
+          });
+          return;
+        }
+        body('<div class="prog">Zusehen …</div>' + draw(R.path[i])); beep(500 + i * 40, 0.05);
+        later(ms, () => { body('<div class="prog">Zusehen …</div>' + draw(-1)); i++; later(150, step); });
+      };
+      body('<div class="prog">Zusehen …</div>' + draw(-1)); later(600, step);
+    } },
+};
+const ORDER = ['kette', 'zahlen', 'route', 'namen', 'rueck', 'anders', 'weg'];
+function startGame(g, direkt) {
+  const p = prof(); if (!p) return;
+  G.active = true; G.token++; G.game = g; G.level = lvl(p, g);
+  $('p-title').textContent = GAMES[g].icon + ' ' + GAMES[g].name; $('p-lvl').textContent = 'Stufe ' + G.level; $('play').hidden = false;
+  if (location.hash !== '#play') location.hash = 'play';
+  const go = () => { G.token++; GAMES[g].run(makeRound(g, G.level, Math.random), G.level); };
+  if (direkt) { go(); return; }
+  const X = GAMES[g];
+  body('<div class="card"><h2>' + (X.kind === 't' ? 'Die Technik' : 'Die Aufgabe') + '</h2><div>' + (isKid(p) ? X.k : X.e) + '</div>' + (X.extra ? X.extra() : '') + '</div><button class="primary block" id="g-go">Los geht’s</button>');
+  $('g-go').onclick = go;
+}
+function closeGame() { G.active = false; G.token++; $('play').hidden = true; }
+$('p-close').onclick = () => history.back();
+
+// ---------------------------------------------------------------- Ansichten
+const view = $('view'), VIEWS = {};
+function openModal(html, init) { $('modal-in').innerHTML = html; $('modal').hidden = false; init && init(); }
+function closeModal() { $('modal').hidden = true; }
+$('modal').onclick = e => { if (e.target === $('modal') && db.profiles.length) closeModal(); };
+function profileDialog(p) {
+  const neu = !p; let age = p ? p.age : 'k2';
+  const draw = name => openModal('<h3>' + (neu ? 'Neuer Spieler' : 'Spieler ändern') + '</h3><label class="f" style="margin-top:0">Name</label><input type="text" id="f-name" maxlength="16" value="' + esc(name) + '">' +
+    '<label class="f">Alter</label><div class="chips">' + Object.keys(AGES).map(a => '<button class="chip' + (a === age ? ' on' : '') + '" data-age="' + a + '">' + AGES[a].name + '</button>').join('') + '</div>' +
+    '<div class="muted small" style="margin-top:8px">Das Alter bestimmt, wie die Erklärungen klingen, auf welcher Stufe es losgeht und wie viel Zeit bleibt. Die Stufe passt sich danach von selbst an.</div>' +
+    '<div id="f-msg" class="small bad"></div><div class="btns">' + (!neu && db.profiles.length > 1 ? '<button class="ghost bad" id="f-del">Löschen</button>' : '') + (db.profiles.length ? '<button class="ghost" id="f-x">Abbrechen</button>' : '') + '<button class="primary" id="f-ok">Speichern</button></div>', () => {
+    $('modal-in').querySelectorAll('[data-age]').forEach(b => b.onclick = () => { age = b.dataset.age; draw($('f-name').value); });
+    if ($('f-x')) $('f-x').onclick = closeModal;
+    if ($('f-del')) $('f-del').onclick = () => { db.profiles = db.profiles.filter(x => x !== p); db.cur = db.profiles[0].id; save(); closeModal(); render('home'); };
+    $('f-ok').onclick = () => {
+      const n = $('f-name').value.trim(); if (!n) { $('f-msg').textContent = 'Bitte einen Namen eingeben.'; return; }
+      if (neu) { const np = { id: 'p' + Date.now().toString(36), name: n, age, levels: {}, stats: {}, stars: 0 }; db.profiles.push(np); db.cur = np.id; } else { p.name = n; p.age = age; }
+      save(); closeModal(); render('home');
+    };
+  });
+  draw(p ? p.name : '');
+}
+VIEWS.home = () => {
+  const p = prof();
+  if (!p) { view.innerHTML = '<div class="card center"><div class="emo mid">🎪</div><div class="big">Willkommen im Merkzirkus</div><div class="muted">Leg zuerst einen Spieler an.</div><button class="primary block" id="h-new">Spieler anlegen</button></div>'; $('h-new').onclick = () => profileDialog(null); return; }
+  let h = '';
+  if (!saveOk) h += '<div class="card small bad">Der Spielstand ließ sich nicht speichern.</div>';
+  if (window.MZ_TEST) h += '<div class="card small" id="selftest">Selbsttest: ' + MZ_TEST.ok + ' OK, ' + MZ_TEST.fail + ' Fehler</div>';
+  h += '<div class="card"><div class="chips">' + db.profiles.map(x => '<button class="chip' + (x === p ? ' on' : '') + '" data-p="' + x.id + '">' + esc(x.name) + '</button>').join('') + '<button class="chip" id="h-add">+</button></div>' +
+    '<div class="row" style="margin-top:10px"><div class="grow"><div class="big">' + p.stars + ' ⭐</div><div class="muted small">' + AGES[p.age].name + '</div></div><button id="h-edit" class="ghost small">ändern</button></div></div>';
+  const cards = kind => '<div class="games">' + ORDER.filter(g => GAMES[g].kind === kind).map(g => { const st = p.stats[g];
+    return '<button data-g="' + g + '"><span class="ic">' + GAMES[g].icon + '</span>' + GAMES[g].name + '<span class="lv">Stufe ' + lvl(p, g) + (st ? ' · ' + st.ok + ' von ' + st.n + ' geschafft' : '') + '</span></button>'; }).join('') + '</div>';
+  h += '<div class="card"><h2>Merktechniken: verrückte Bilder im Kopf</h2>' + cards('t') + '</div><div class="card"><h2>Schräge Merkaufgaben</h2>' + cards('a') + '</div>';
+  h += '<button class="block" id="h-info">Wie das Ganze funktioniert</button>';
+  view.innerHTML = h;
+  view.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { db.cur = b.dataset.p; save(); render('home'); });
+  view.querySelectorAll('[data-g]').forEach(b => b.onclick = () => startGame(b.dataset.g));
+  $('h-add').onclick = () => profileDialog(null); $('h-edit').onclick = () => profileDialog(p); $('h-info').onclick = () => { location.hash = 'info'; };
+};
+VIEWS.info = () => {
+  view.innerHTML = '<div class="card"><h2>Die Idee</h2><div class="small">Gedächtnissportler haben kein besseres Gehirn. Sie verwandeln alles in Bilder, die so verrückt sind, dass man sie nicht mehr vergisst, und legen sie an festen Orten ab. Die vier Techniken hier sind genau diese Werkzeuge; die drei Aufgaben darunter trainieren das Merken ohne Trick.</div></div>' +
+    '<div class="card"><h2>Was ein gutes Merkbild ausmacht</h2><ul class="small"><li>übertrieben groß oder winzig klein</li><li>in Bewegung: es fällt, platzt, tanzt</li><li>mit Geräusch, Geruch oder Gefühl</li><li>albern, eklig oder unmöglich</li><li>du selbst kommst darin vor</li></ul></div>' +
+    '<div class="card"><h2>Stufen und Sterne</h2><div class="small">Jedes Spiel hat zehn Stufen. Klappt eine Runde, geht es eine Stufe höher, sonst eine zurück, sodass es immer gerade so schaffbar bleibt. Für jede geschaffte Runde gibt es Sterne in Höhe der Stufe. Jeder Spieler hat eigene Stufen.</div></div>' +
+    '<div class="card"><h2>Ehrlich eingeordnet</h2><div class="small">Die Merktechniken funktionieren nachweislich, wenn man sie anwendet: Mit ihnen behältst du Listen, Zahlen und Namen deutlich besser. Die drei Aufgaben ohne Technik machen vor allem in diesen Aufgaben besser. Ein allgemein „stärkeres Gedächtnis“ versprechen sie nicht.</div></div>' +
+    '<div class="muted small">Merkzirkus v1.0</div>';
+};
+function render(name) {
+  if (!VIEWS[name]) name = 'home';
+  $('title').textContent = name === 'info' ? 'So funktioniert es' : 'Merkzirkus'; $('back').style.visibility = name === 'home' ? 'hidden' : 'visible';
+  VIEWS[name](); window.scrollTo(0, 0);
+}
+function route() {
+  const h = (location.hash || '#home').slice(1);
+  if (G.active && h !== 'play') closeGame();
+  if (h === 'play') { if (!G.active) { history.replaceState(null, '', '#home'); render('home'); } return; }
+  render(h);
+}
+$('back').onclick = () => history.back();
+window.addEventListener('hashchange', route);
+
+// ---------------------------------------------------------------- Selbsttest
+function mzTests() {
+  let ok = 0, fail = 0;
+  const t = (name, cond, info) => { if (cond) { ok++; console.log('OK   ' + name); } else { fail++; console.error('FAIL ' + name + (info !== undefined ? ' -> ' + info : '')); } };
+  let sd = 11; const rnd = () => { sd = (sd * 1103515245 + 12345) & 0x7fffffff; return sd / 0x7fffffff; };
+  const uniq = a => new Set(a).size === a.length;
+  t('Inhalte ohne Doppelte', uniq(OBJ.map(x => x[1])) && uniq(OBJ.map(x => x[0])) && uniq(NAMEN.map(x => x[0])) && uniq(FACES.map(x => x[0])) && ZIFF.length === 10 && ROUTE.length === 10);
+  t('shuffle behält alle Elemente', shuffle([1, 2, 3, 4, 5], rnd).sort().join() === '1,2,3,4,5' && sample(OBJ, 7, rnd).length === 7);
+  t('levelStep: hoch, runter, Grenzen 1 und 10', levelStep(3, true) === 4 && levelStep(3, false) === 2 && levelStep(1, false) === 1 && levelStep(10, true) === 10);
+  t('Umfang wächst mit der Stufe', [1, 5, 10].map(N.kette).join() === '4,8,13' && [3, 10].map(N.zahlen).join() === '4,11' && [1, 8, 10].map(N.route).join() === '3,10,10' && [1, 10].map(N.namen).join() === '3,9' && [1, 10].map(N.weg).join() === '3,12');
+  t('Umfang passt in die Vorräte', N.kette(10) + 2 <= OBJ.length && N.route(10) + 3 <= OBJ.length && N.namen(10) + 5 <= NAMEN.length && N.namen(10) <= FACES.length && N.anders(10) + 1 <= OBJ.length && N.weg(10) <= 25 && N.weg(3) <= 9 && N.weg(7) <= 16);
+  for (let l = 1; l <= 10; l++) {
+    const k = makeRound('kette', l, rnd), z = makeRound('zahlen', l, rnd), r = makeRound('route', l, rnd), n = makeRound('namen', l, rnd), u = makeRound('rueck', l, rnd), a = makeRound('anders', l, rnd), w = makeRound('weg', l, rnd);
+    const good = k.items.length === N.kette(l) && uniq(k.items.concat(k.extra)) && k.extra.length === (l >= 5 ? 2 : 0) &&
+      (l < 3 ? z.quiz.slice().sort().join('') === '0123456789' : /^\d+$/.test(z.num) && z.num.length === N.zahlen(l)) &&
+      r.items.length === r.stations.length && uniq(r.items.concat(r.extra)) && r.order.slice().sort((x, y) => x - y).every((v, i) => v === i) &&
+      n.people.length === N.namen(l) && uniq(n.people.map(p => p.name).concat(n.extra)) && uniq(n.people.map(p => p.face)) &&
+      u.items.length === N.rueck(l) && uniq(u.items) &&
+      a.grids.length === 3 && a.grids.every(g => g.cells.length === N.anders(l) && g.pos >= 0 && g.pos < g.cells.length && g.cells.indexOf(g.neu) < 0) &&
+      w.path.length === N.weg(l) && uniq(w.path) && w.path.every(c => c >= 0 && c < w.grid * w.grid);
+    if (!good) { t('Runden auf Stufe ' + l + ' sind stimmig', false); }
+  }
+  t('Runden auf allen zehn Stufen sind stimmig', fail === 0);
+  t('Körper-Route: ab Stufe 5 gemischte Abfrage', makeRound('route', 2, rnd).order.join() === '0,1,2,3' && makeRound('route', 8, rnd).order.length === 10);
+  const op = options('Fuchs', NAMEN.map(x => x[0]), 4, rnd);
+  t('options: vier verschiedene, die richtige dabei', op.length === 4 && uniq(op) && op.indexOf('Fuchs') >= 0);
+  t('Bestehen: Kette verzeiht wenige Fehler', PASS.kette(4, 1) && !PASS.kette(4, 2) && PASS.kette(13, 2) && !PASS.kette(13, 3));
+  t('Bestehen: Zahl nur exakt, Quiz 9 von 10', PASS.zahlen('4711', '4711') && !PASS.zahlen('4711', '4117') && PASS.quiz(10, 9) && !PASS.quiz(10, 8));
+  t('Bestehen: Route und Namen', PASS.route(4, 4) && !PASS.route(4, 3) && PASS.route(8, 7) && !PASS.route(8, 6) && PASS.namen(9, 8));
+  t('Bestehen: Rückwärts und Weg fehlerfrei, Anders 2 von 3', PASS.rueck(5, 0) && !PASS.rueck(5, 1) && PASS.weg(5, 0) && PASS.anders(3, 2) && !PASS.anders(3, 1));
+  t('Spalten der Kachelfelder', cols(4) === 2 && cols(6) === 3 && cols(9) === 3 && cols(12) === 4 && cols(16) === 4);
+  t('Alter bestimmt die Einstiegsstufe', lvl({ age: 'k1', levels: {} }, 'kette') === 1 && lvl({ age: 'e', levels: {} }, 'kette') === 3 && lvl({ age: 'e', levels: { kette: 7 } }, 'kette') === 7);
+  t('Jedes Spiel hat Texte für Kinder und Erwachsene', ORDER.every(g => GAMES[g].k && GAMES[g].e && GAMES[g].kurz && typeof GAMES[g].run === 'function') && ORDER.length === 7);
+  console.log('Selbsttest: ' + ok + ' OK, ' + fail + ' Fehler');
+  return { ok, fail };
+}
+window.mzTests = mzTests;
+if (/[?&]debug=1/.test(location.search)) window.MZ_TEST = mzTests();
+route();
+</script>
+</body>
+</html>
