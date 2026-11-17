@@ -33,6 +33,12 @@ button.ghost { background: none; }
 .games .ic { font-size: 30px; line-height: 1.1; display: block; }
 .games .lv { display: block; font-size: 12px; color: var(--muted); }
 input[type=text] { font: inherit; color: var(--txt); background: #0E1319; border: 1px solid var(--line); border-radius: 10px; padding: 10px; width: 100%; }
+textarea { font: inherit; color: var(--txt); background: #0E1319; border: 1px solid var(--line); border-radius: 10px; padding: 10px; width: 100%; resize: none; }
+.lst button { display: flex; width: 100%; text-align: left; margin-top: 6px; align-items: center; gap: 8px; }
+.lst button b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sub { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.pal { display: flex; width: 100%; text-align: left; align-items: center; gap: 10px; padding: 12px; }
+.pal .ic { font-size: 30px; line-height: 1.1; }
 label.f { display: block; margin: 10px 0 4px; font-size: 13px; color: var(--muted); }
 ul { margin: 6px 0; padding-left: 20px; } li { margin: 4px 0; }
 .digits { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 10px 0; text-align: center; }
@@ -65,7 +71,7 @@ ul { margin: 6px 0; padding-left: 20px; } li { margin: 4px 0; }
 .prog { text-align: center; color: var(--muted); font-size: 13px; margin-bottom: 8px; }
 .sol { background: #0E1319; border-radius: 10px; padding: 8px 10px; margin-top: 10px; font-size: 15px; text-align: center; line-height: 1.7; }
 #modal { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.6); display: flex; align-items: flex-end; justify-content: center; }
-#modal > div { background: var(--card); width: 100%; max-width: 560px; border-radius: 16px 16px 0 0; padding: 16px 16px calc(var(--sab) + 16px); }
+#modal > div { background: var(--card); width: 100%; max-width: 560px; max-height: 92%; overflow-y: auto; border-radius: 16px 16px 0 0; padding: 16px 16px calc(var(--sab) + 16px); }
 #modal h3 { margin: 0 0 6px; }
 .btns { display: flex; gap: 8px; margin-top: 12px; } .btns button { flex: 1; }
 </style>
@@ -165,6 +171,31 @@ function makeRound(g, l, rnd) {
 }
 // Vier Antwortmoeglichkeiten: die richtige plus drei falsche, gemischt.
 function options(right, pool, n, rnd) { return shuffle([right].concat(sample(pool.filter(x => x !== right), n - 1, rnd)), rnd); }
+
+// Merkpalast: eigene Routen und Listen. Alles hier ist rein und im Selbsttest.
+const PAL = { max: 30, len: 40, min: 3 };
+const VORLAGE = ['Haustür', 'Flur', 'Garderobe', 'Küche', 'Kühlschrank', 'Esstisch', 'Sofa', 'Fernseher', 'Badewanne', 'Bett'];
+// Eingabe "eine Zeile je Eintrag" aufräumen: leere und doppelte Zeilen fallen weg.
+function parseLines(text) {
+  const out = [], seen = new Set();
+  String(text).split(/\r?\n/).forEach(z => {
+    const s = z.replace(/\s+/g, ' ').trim().slice(0, PAL.len).trim(), k = s.toLowerCase();
+    if (s && !seen.has(k) && out.length < PAL.max) { seen.add(k); out.push(s); }
+  });
+  return out;
+}
+// Ist die Liste länger als die Route, wird sie in Teile von Routenlänge zerlegt: [[von, bis), ...].
+function palastParts(nItems, nStations) { const out = []; if (nStations < 1) return out; for (let a = 0; a < nItems; a += nStations) out.push([a, Math.min(nItems, a + nStations)]); return out; }
+function makePalastRound(stations, items, part, rnd) {
+  const pt = palastParts(items.length, stations.length)[part], its = items.slice(pt[0], pt[1]), idx = its.map((x, i) => i);
+  return { stations: stations.slice(0, its.length), items: its, pool: items, order: its.length >= 5 ? shuffle(idx, rnd) : idx };
+}
+PASS.palast = PASS.route;
+function palastStars(n) { return Math.ceil(n / 2); }
+function agoText(ts, now) {
+  const d = Math.floor((new Date(now).setHours(0, 0, 0, 0) - new Date(ts).setHours(0, 0, 0, 0)) / 864e5);
+  return d <= 0 ? 'heute' : d === 1 ? 'gestern' : 'vor ' + d + ' Tagen';
+}
 
 // ---------------------------------------------------------------- Bausteine des Ablaufs
 const G = { active: false, token: 0, game: null, level: 1 };
@@ -363,14 +394,40 @@ function startGame(g, direkt) {
   body('<div class="card"><h2>' + (X.kind === 't' ? 'Die Technik' : 'Die Aufgabe') + '</h2><div>' + (isKid(p) ? X.k : X.e) + '</div>' + (X.extra ? X.extra() : '') + '</div><button class="primary block" id="g-go">Los geht’s</button>');
   $('g-go').onclick = go;
 }
+// Merkpalast: eigene Route mit eigener Liste. Keine Stufen; die Länge bestimmt der Spieler selbst.
+function startPalast(r, li, part, nurAbfragen) {
+  if (!prof()) return;
+  G.active = true; G.token++; G.game = 'palast'; G.level = 0;
+  $('p-title').textContent = '🏛️ ' + r.name; $('p-lvl').textContent = li.name; $('play').hidden = false;
+  if (location.hash !== '#play') location.hash = 'play';
+  const R = makePalastRound(r.stations, li.items, part, Math.random); G.round = R;
+  const ask = () => { G.token++; choiceRecall(R.order.map(i => ({ html: '<div class="center muted">Was liegt hier?</div><div class="emo mid">📍</div><div class="word">' + esc(R.stations[i]) + '</div>',
+    opts: options(R.items[i], R.pool, 4, Math.random).map(x => ({ html: esc(x), ok: x === R.items[i] })) })), right => finishPalast(r, li, part, R, right)); };
+  if (nurAbfragen) { ask(); return; }
+  memorize(R.stations.map((s, i) => '<div class="center muted">Ort ' + (i + 1) + '</div><div class="word">📍 ' + esc(s) + '</div><div class="emo mid">⬇️</div>' +
+    '<div class="word" style="color:var(--acc)">' + esc(R.items[i]) + '</div><div class="tip">Stell es dir genau dort vor.<br>' + tip(i) + '</div>'), ask);
+}
+function finishPalast(r, li, part, R, right) {
+  const p = prof(), n = R.items.length, ok = PASS.palast(n, right), plus = palastStars(n);
+  r.last = { list: li.id, part, ts: Date.now(), right, n };
+  const st = p.stats.palast || (p.stats.palast = { n: 0, ok: 0, best: 0 });
+  st.n++; if (ok) { st.ok++; st.best = Math.max(st.best, n); p.stars += plus; }
+  save(); G.token++; beep(ok ? 880 : 300, ok ? 0.25 : 0.3);
+  body('<div class="center"><div class="emo mid">' + (ok ? '🎉' : '🙃') + '</div><div class="big">' + (ok ? 'Geschafft!' : 'Noch nicht ganz') + '</div><div class="muted">' + right + ' von ' + n + ' Orten richtig' + (ok ? ' · +' + plus + ' ⭐' : '') + '</div>' +
+    '<div class="muted small" style="margin-top:6px">' + (ok ? 'Frag dich morgen noch einmal ab, ohne vorher nachzusehen. Dann sitzt es.' : 'Geh die Route noch einmal durch und mach die Bilder verrückter.') + '</div></div>' +
+    '<div class="sol" style="text-align:left">' + R.stations.map((s, i) => esc(s) + ' → <b>' + esc(R.items[i]) + '</b>').join('<br>') + '</div>' +
+    '<button class="primary block" id="r-again">Noch einmal abfragen</button><button class="block" id="r-learn">Noch einmal einprägen</button><button class="block" id="r-done">Fertig</button>');
+  $('r-again').onclick = () => startPalast(r, li, part, true); $('r-learn').onclick = () => startPalast(r, li, part, false); $('r-done').onclick = () => history.back();
+}
 function closeGame() { G.active = false; G.token++; $('play').hidden = true; }
 $('p-close').onclick = () => history.back();
 
 // ---------------------------------------------------------------- Ansichten
 const view = $('view'), VIEWS = {};
 function openModal(html, init) { $('modal-in').innerHTML = html; $('modal').hidden = false; init && init(); }
-function closeModal() { $('modal').hidden = true; }
-$('modal').onclick = e => { if (e.target === $('modal') && db.profiles.length) closeModal(); };
+let modalLock = false;
+function closeModal() { $('modal').hidden = true; modalLock = false; }
+$('modal').onclick = e => { if (e.target === $('modal') && db.profiles.length && !modalLock) closeModal(); };
 function profileDialog(p) {
   const neu = !p; let age = p ? p.age : 'k2';
   const draw = name => openModal('<h3>' + (neu ? 'Neuer Spieler' : 'Spieler ändern') + '</h3><label class="f" style="margin-top:0">Name</label><input type="text" id="f-name" maxlength="16" value="' + esc(name) + '">' +
@@ -399,26 +456,86 @@ VIEWS.home = () => {
   const cards = kind => '<div class="games">' + ORDER.filter(g => GAMES[g].kind === kind).map(g => { const st = p.stats[g];
     return '<button data-g="' + g + '"><span class="ic">' + GAMES[g].icon + '</span>' + GAMES[g].name + '<span class="lv">Stufe ' + lvl(p, g) + (st ? ' · ' + st.ok + ' von ' + st.n + ' geschafft' : '') + '</span></button>'; }).join('') + '</div>';
   h += '<div class="card"><h2>Merktechniken: verrückte Bilder im Kopf</h2>' + cards('t') + '</div><div class="card"><h2>Schräge Merkaufgaben</h2>' + cards('a') + '</div>';
+  h += '<div class="card"><h2>Dein Merkpalast</h2><button class="pal" id="h-pal"><span class="ic">🏛️</span><span>Eigene Route bauen und echte Listen lernen<span class="sub" style="display:block">' +
+    ((p.palaces || []).length || (p.lists || []).length ? (p.palaces || []).length + ' Routen · ' + (p.lists || []).length + ' Listen' : 'Deine Wohnung, dein Schulweg, deine Einkaufsliste') + '</span></span></button></div>';
   h += '<button class="block" id="h-info">Wie das Ganze funktioniert</button>';
   view.innerHTML = h;
   view.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { db.cur = b.dataset.p; save(); render('home'); });
   view.querySelectorAll('[data-g]').forEach(b => b.onclick = () => startGame(b.dataset.g));
-  $('h-add').onclick = () => profileDialog(null); $('h-edit').onclick = () => profileDialog(p); $('h-info').onclick = () => { location.hash = 'info'; };
+  $('h-add').onclick = () => profileDialog(null); $('h-edit').onclick = () => profileDialog(p); $('h-info').onclick = () => { location.hash = 'info'; }; $('h-pal').onclick = () => { location.hash = 'palast'; };
 };
 VIEWS.info = () => {
   view.innerHTML = '<div class="card"><h2>Die Idee</h2><div class="small">Gedächtnissportler haben kein besseres Gehirn. Sie verwandeln alles in Bilder, die so verrückt sind, dass man sie nicht mehr vergisst, und legen sie an festen Orten ab. Die vier Techniken hier sind genau diese Werkzeuge; die drei Aufgaben darunter trainieren das Merken ohne Trick.</div></div>' +
     '<div class="card"><h2>Was ein gutes Merkbild ausmacht</h2><ul class="small"><li>übertrieben groß oder winzig klein</li><li>in Bewegung: es fällt, platzt, tanzt</li><li>mit Geräusch, Geruch oder Gefühl</li><li>albern, eklig oder unmöglich</li><li>du selbst kommst darin vor</li></ul></div>' +
+    '<div class="card"><h2>Dein Merkpalast</h2><div class="small">Mit einer eigenen Route (Wohnung, Schulweg, Arbeitsweg) lernst du echte Inhalte: Einkauf, Referat, Vokabeln, die Punkte einer Rede. Route und Liste tippst du einmal ein; abgefragt wird wie überall per Auswahl. Hier gibt es keine Stufen, die Länge bestimmst du selbst.</div></div>' +
     '<div class="card"><h2>Stufen und Sterne</h2><div class="small">Jedes Spiel hat zehn Stufen. Klappt eine Runde, geht es eine Stufe höher, sonst eine zurück, sodass es immer gerade so schaffbar bleibt. Für jede geschaffte Runde gibt es Sterne in Höhe der Stufe. Jeder Spieler hat eigene Stufen.</div></div>' +
     '<div class="card"><h2>Ehrlich eingeordnet</h2><div class="small">Die Merktechniken funktionieren nachweislich, wenn man sie anwendet: Mit ihnen behältst du Listen, Zahlen und Namen deutlich besser. Die drei Aufgaben ohne Technik machen vor allem in diesen Aufgaben besser. Ein allgemein „stärkeres Gedächtnis“ versprechen sie nicht.</div></div>' +
-    '<div class="muted small">Merkzirkus v1.0</div>';
+    '<div class="muted small">Merkzirkus v1.1</div>';
+};
+// Merkpalast: Routen und Listen verwalten, dann üben.
+const PV = { route: null, list: null, part: 0 };
+function palastDialog(kind, o) {
+  const p = prof(), neu = !o, R = kind === 'r', arr = R ? p.palaces : p.lists;
+  modalLock = true;
+  openModal('<h3>' + (R ? (neu ? 'Neue Route' : 'Route ändern') : (neu ? 'Neue Liste' : 'Liste ändern')) + '</h3>' +
+    '<label class="f" style="margin-top:0">Name</label><input type="text" id="f-name" maxlength="24" placeholder="' + (R ? 'z. B. Meine Wohnung' : 'z. B. Einkauf, Referat, Planeten') + '" value="' + esc(o ? o.name : '') + '">' +
+    '<label class="f">' + (R ? 'Orte in der Reihenfolge, in der du sie abgehst (einer je Zeile)' : 'Was du dir merken willst, in der richtigen Reihenfolge (eins je Zeile)') + '</label>' +
+    '<textarea id="f-lines" rows="8">' + esc(o ? (R ? o.stations : o.items).join('\n') : '') + '</textarea>' +
+    '<div class="muted small" style="margin-top:6px">' + (R ? 'Nimm Orte, die du blind kennst, und geh immer denselben Weg. ' : 'Kurze Stichworte reichen, auch „dog = Hund“ geht. ') + PAL.min + ' bis ' + PAL.max + ' Zeilen.</div>' +
+    (R && neu ? '<button class="block" id="f-tpl">Vorlage „Wohnung“ einsetzen</button>' : '') +
+    '<div id="f-msg" class="small bad"></div><div class="btns">' + (neu ? '' : '<button class="ghost bad" id="f-del">Löschen</button>') + '<button class="ghost" id="f-x">Abbrechen</button><button class="primary" id="f-ok">Speichern</button></div>', () => {
+    $('f-x').onclick = closeModal;
+    if ($('f-tpl')) $('f-tpl').onclick = () => { $('f-lines').value = VORLAGE.join('\n'); $('f-msg').textContent = ''; if (!$('f-name').value.trim()) $('f-name').value = 'Meine Wohnung'; };
+    if ($('f-del')) $('f-del').onclick = () => { arr.splice(arr.indexOf(o), 1); save(); closeModal(); render('palast'); };
+    $('f-ok').onclick = () => {
+      const n = $('f-name').value.trim(), lines = parseLines($('f-lines').value);
+      if (!n) { $('f-msg').textContent = 'Bitte einen Namen eingeben.'; return; }
+      if (lines.length < PAL.min) { $('f-msg').textContent = 'Bitte mindestens ' + PAL.min + ' verschiedene Zeilen eingeben.'; return; }
+      if (neu) { o = { id: (R ? 'r' : 'l') + Date.now().toString(36), name: n }; arr.push(o); PV[R ? 'route' : 'list'] = o.id; PV.part = 0; }
+      o.name = n; if (R) o.stations = lines; else o.items = lines;
+      save(); closeModal(); render('palast');
+    };
+  });
+}
+VIEWS.palast = () => {
+  const p = prof(); if (!p) { VIEWS.home(); return; }
+  p.palaces = p.palaces || []; p.lists = p.lists || [];
+  const r = p.palaces.find(x => x.id === PV.route) || p.palaces[0] || null, li = p.lists.find(x => x.id === PV.list) || p.lists[0] || null;
+  PV.route = r && r.id; PV.list = li && li.id;
+  const parts = r && li ? palastParts(li.items.length, r.stations.length) : []; PV.part = clamp(PV.part, 0, Math.max(0, parts.length - 1));
+  let h = '<div class="card"><h2>Die Technik</h2><div class="small">' + (isKid(p)
+    ? 'Bau dir deine eigene Merk-Straße: dein Zimmer, deine Wohnung oder dein Schulweg. An jeden Ort legst du in Gedanken ein Ding von deiner Liste, so verrückt wie möglich. Später läufst du den Weg im Kopf ab und findest alles wieder.'
+    : 'Die Loci-Methode mit deinen eigenen Orten: eine feste Route durch Wohnung oder Arbeitsweg, an jedem Ort ein übertriebenes Bild für einen Punkt deiner Liste. Dieselbe Route lässt sich immer wieder mit neuen Listen belegen. Am besten am nächsten Tag ohne Nachsehen abfragen.') + '</div></div>';
+  h += '<div class="card"><h2>Üben</h2>';
+  if (!r || !li) h += '<div class="muted small">Leg unten ' + (!r ? 'eine Route' : '') + (!r && !li ? ' und ' : '') + (!li ? 'eine Liste' : '') + ' an, dann geht es los.</div>';
+  else {
+    const pt = parts[PV.part], last = r.last && r.last.list === li.id && r.last.part === PV.part ? r.last : null;
+    h += '<label class="f" style="margin-top:0">Route</label><div class="chips">' + p.palaces.map(x => '<button class="chip' + (x === r ? ' on' : '') + '" data-sr="' + x.id + '">' + esc(x.name) + '</button>').join('') + '</div>' +
+      '<label class="f">Liste</label><div class="chips">' + p.lists.map(x => '<button class="chip' + (x === li ? ' on' : '') + '" data-sl="' + x.id + '">' + esc(x.name) + '</button>').join('') + '</div>' +
+      (parts.length > 1 ? '<label class="f">Die Liste ist länger als die Route. Welcher Teil?</label><div class="chips">' + parts.map((x, i) => '<button class="chip' + (i === PV.part ? ' on' : '') + '" data-sp="' + i + '">' + (x[0] + 1) + '–' + x[1] + '</button>').join('') + '</div>' : '') +
+      '<div class="muted small" style="margin-top:10px">' + (pt[1] - pt[0]) + ' Dinge an ' + (pt[1] - pt[0]) + ' Orten' + (last ? ' · zuletzt ' + agoText(last.ts, Date.now()) + ': ' + last.right + ' von ' + last.n : '') + '</div>' +
+      '<button class="primary block" id="pl-go">Einprägen und abfragen</button>' + (last ? '<button class="block" id="pl-ask">Nur abfragen, ohne nachzusehen</button>' : '');
+  }
+  h += '</div>';
+  const rows = (arr, attr, unit, key) => '<div class="lst">' + arr.map(x => '<button ' + attr + '="' + x.id + '"><b>' + esc(x.name) + '</b><span class="sub">' + x[key].length + ' ' + unit + ' · ändern</span></button>').join('') + '</div>';
+  h += '<div class="card"><h2>Deine Routen</h2>' + (p.palaces.length ? rows(p.palaces, 'data-er', 'Orte', 'stations') : '<div class="muted small">Noch keine Route. Eine Route ist ein Weg mit festen Orten, den du auswendig kennst.</div>') + '<button class="block" id="pl-nr">+ Neue Route</button></div>';
+  h += '<div class="card"><h2>Deine Listen</h2>' + (p.lists.length ? rows(p.lists, 'data-el', 'Dinge', 'items') : '<div class="muted small">Noch keine Liste. Eine Liste ist das, was du dir merken willst.</div>') + '<button class="block" id="pl-nl">+ Neue Liste</button></div>';
+  view.innerHTML = h;
+  const on = (sel, fn) => view.querySelectorAll(sel).forEach(b => b.onclick = () => fn(b.dataset));
+  on('[data-sr]', d => { PV.route = d.sr; PV.part = 0; VIEWS.palast(); }); on('[data-sl]', d => { PV.list = d.sl; PV.part = 0; VIEWS.palast(); }); on('[data-sp]', d => { PV.part = +d.sp; VIEWS.palast(); });
+  on('[data-er]', d => palastDialog('r', p.palaces.find(x => x.id === d.er))); on('[data-el]', d => palastDialog('l', p.lists.find(x => x.id === d.el)));
+  $('pl-nr').onclick = () => palastDialog('r', null); $('pl-nl').onclick = () => palastDialog('l', null);
+  if ($('pl-go')) $('pl-go').onclick = () => startPalast(r, li, PV.part, false);
+  if ($('pl-ask')) $('pl-ask').onclick = () => startPalast(r, li, PV.part, true);
 };
 function render(name) {
   if (!VIEWS[name]) name = 'home';
-  $('title').textContent = name === 'info' ? 'So funktioniert es' : 'Merkzirkus'; $('back').style.visibility = name === 'home' ? 'hidden' : 'visible';
+  $('title').textContent = name === 'info' ? 'So funktioniert es' : name === 'palast' ? 'Dein Merkpalast' : 'Merkzirkus'; $('back').style.visibility = name === 'home' ? 'hidden' : 'visible';
   VIEWS[name](); window.scrollTo(0, 0);
 }
 function route() {
   const h = (location.hash || '#home').slice(1);
+  closeModal();
   if (G.active && h !== 'play') closeGame();
   if (h === 'play') { if (!G.active) { history.replaceState(null, '', '#home'); render('home'); } return; }
   render(h);
@@ -459,6 +576,17 @@ function mzTests() {
   t('Spalten der Kachelfelder', cols(4) === 2 && cols(6) === 3 && cols(9) === 3 && cols(12) === 4 && cols(16) === 4);
   t('Alter bestimmt die Einstiegsstufe', lvl({ age: 'k1', levels: {} }, 'kette') === 1 && lvl({ age: 'e', levels: {} }, 'kette') === 3 && lvl({ age: 'e', levels: { kette: 7 } }, 'kette') === 7);
   t('Jedes Spiel hat Texte für Kinder und Erwachsene', ORDER.every(g => GAMES[g].k && GAMES[g].e && GAMES[g].kurz && typeof GAMES[g].run === 'function') && ORDER.length === 7);
+  t('Merkpalast: Zeilen aufräumen', parseLines(' Flur \n\nKüche\nflur\n  Bad   groß \r\nBett').join('|') === 'Flur|Küche|Bad groß|Bett' && parseLines(Array.from({ length: 50 }, (x, i) => 'Ort ' + i).join('\n')).length === PAL.max && parseLines('x'.repeat(90))[0].length === PAL.len && parseLines('').length === 0);
+  t('Merkpalast: Teile bei langer Liste', JSON.stringify(palastParts(10, 10)) === '[[0,10]]' && JSON.stringify(palastParts(23, 10)) === '[[0,10],[10,20],[20,23]]' && JSON.stringify(palastParts(4, 10)) === '[[0,4]]' && palastParts(5, 0).length === 0);
+  const pst = VORLAGE.slice(), pit = Array.from({ length: 23 }, (x, i) => 'Ding ' + i);
+  let pOk = uniq(VORLAGE) && VORLAGE.length >= PAL.min;
+  for (let k = 0; k < 3; k++) { const R = makePalastRound(pst, pit, k, rnd), n = k < 2 ? 10 : 3;
+    pOk = pOk && R.items.length === n && R.stations.length === n && R.items[0] === 'Ding ' + k * 10 && R.pool === pit && R.order.slice().sort((x, y) => x - y).every((v, i) => v === i) && R.order.length === n;
+    R.items.forEach(it => { const o = options(it, R.pool, 4, rnd); pOk = pOk && o.length === 4 && uniq(o) && o.filter(x => x === it).length === 1; }); }
+  const kurz = makePalastRound(pst, ['a', 'b', 'c'], 0, rnd);
+  t('Merkpalast: Runden stimmig, genau eine richtige Antwort', pOk && kurz.order.join() === '0,1,2' && options('a', kurz.pool, 4, rnd).length === 3);
+  t('Merkpalast: Bestehen, Sterne, Zeitangabe', PASS.palast(4, 4) && !PASS.palast(4, 3) && PASS.palast(10, 9) && palastStars(10) === 5 && palastStars(3) === 2 &&
+    agoText(new Date(2026, 10, 16, 23, 0).getTime(), new Date(2026, 10, 16, 23, 30).getTime()) === 'heute' && agoText(new Date(2026, 10, 15, 23, 50).getTime(), new Date(2026, 10, 16, 0, 10).getTime()) === 'gestern' && agoText(new Date(2026, 10, 10).getTime(), new Date(2026, 10, 16).getTime()) === 'vor 6 Tagen');
   console.log('Selbsttest: ' + ok + ' OK, ' + fail + ' Fehler');
   return { ok, fail };
 }

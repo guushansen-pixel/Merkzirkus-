@@ -40,13 +40,26 @@ cd "D:\claude code projects\merkzirkus"
   `choiceRecall`, `keypad`, `finishRound`. Neue Spiele möglichst daraus
   zusammensetzen.
 - Kein Tippen von Wörtern: Abgefragt wird über Kacheln, Auswahl oder
-  Ziffernfeld, damit es auch für Kinder am Handy geht.
+  Ziffernfeld, damit es auch für Kinder am Handy geht. Einzige Ausnahme ist
+  das Anlegen eigener Routen und Listen im Merkpalast.
+- Der Merkpalast (`startPalast`, `VIEWS.palast`) ist kein Eintrag in `GAMES`
+  und hat keine Stufen. Seine Regeln (`parseLines`, `palastParts`,
+  `makePalastRound`, `PASS.palast`) sind rein und im Selbsttest. Alles, was
+  der Spieler getippt hat, geht nur durch `esc()` ins HTML.
 - Texte für Kinder kurz und in Du-Form, ohne Fachwörter.
 - Neue Inhalte (`OBJ`, `NAMEN`, `FACES`) ohne Doppelte; der Selbsttest
   prüft das und ob die Vorräte für Stufe 10 reichen.
 - Kein `confirm()`/`alert()`: eigene Dialoge über `openModal`.
 
 ## Aktueller Stand
+
+v1.1 (code 2, 2026-11-16): Merkpalast zum Selberbauen (README). In einer
+Cloud-Sitzung gebaut, deshalb **noch keine APK**: am Laptop
+`.\build.ps1 -Release` laufen lassen (Standardwerte stehen auf 1.1 / 2).
+Selbsttest 19/19; im Browser per Roboter durchgespielt (Route und Liste
+anlegen, zwei Teile, richtig und falsch, Nur-abfragen, Zurück während der
+Runde und bei offenem Dialog, Neuladen, Löschen). Am Gerät offen: ob der
+Dialog mit dem Textfeld über der Bildschirmtastatur bedienbar bleibt.
 
 v1.0 (code 1, 2026-11-15): sieben Spiele (vier Techniken, drei Aufgaben),
 Spielerprofile mit Altersgruppe, zehn Stufen je Spiel, Sterne. Selbsttest

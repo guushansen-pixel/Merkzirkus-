@@ -5,7 +5,7 @@ Mittelpunkt stehen die Merktechniken der Gedächtnissportler (verrückte
 Bilder und Geschichten, feste Orte), dazu drei schräge Merkaufgaben.
 Mehrere Spieler, Alter und Schwierigkeit passen sich an.
 
-APK: [dist/merkzirkus-1.0.apk](dist/merkzirkus-1.0.apk)
+APK: [dist/merkzirkus-1.0.apk](dist/merkzirkus-1.0.apk) (v1.0; die APK für v1.1 mit dem Merkpalast ist noch nicht gebaut)
 
 ## Spiele
 
@@ -22,6 +22,32 @@ APK: [dist/merkzirkus-1.0.apk](dist/merkzirkus-1.0.apk)
 Bei den Techniken lernt man in eigenem Tempo (Weiter-Knopf); zu jedem Bild
 gibt es einen Verrückt-Tipp ("Lass es explodieren!"). Bei den Aufgaben läuft
 die Darbietung von selbst.
+
+## Merkpalast zum Selberbauen
+
+Die Loci-Methode mit eigenen Orten und eigenen Inhalten (Startseite →
+*Dein Merkpalast*):
+
+- **Route:** Name plus 3 bis 30 Orte, einer je Zeile, in Gehreihenfolge. Für
+  den Einstieg gibt es die Vorlage „Wohnung" (zehn Orte, änderbar).
+- **Liste:** Name plus 3 bis 30 Einträge, einer je Zeile. Beliebiger Text,
+  auch „dog = Hund". Leere und doppelte Zeilen fallen weg, Zeilen werden auf
+  40 Zeichen gekürzt.
+- **Üben:** Route und Liste wählen. *Einprägen und abfragen* zeigt Ort für
+  Ort mit Verrückt-Tipp, danach wird je Ort der Eintrag aus vier gewählt (ab
+  fünf Orten gemischt; die falschen Antworten stammen aus derselben Liste).
+  *Nur abfragen* erscheint, sobald diese Liste zuletzt an dieser Route lag,
+  und ist für den Test am nächsten Tag gedacht.
+- **Lange Listen:** Hat die Liste mehr Einträge als die Route Orte, wird sie
+  in Teile von Routenlänge zerlegt (1–10, 11–20, …).
+- **Wertung:** keine Stufen. Geschafft nach derselben Regel wie die
+  Körper-Route (alle, ab 6 Orten ein Fehler erlaubt); dafür gibt es Sterne
+  in Höhe der halben Länge, aufgerundet.
+
+Eine Route merkt sich nur ihre letzte Belegung (`last`), so wie der Kopf
+auch: Wer Teil 2 an dieselbe Route legt, überschreibt Teil 1.
+
+Tippen ist nur beim Anlegen nötig; abgefragt wird wie überall per Auswahl.
 
 ## Alter und Schwierigkeit
 
@@ -44,7 +70,13 @@ stärkeres Gedächtnis verspricht die App nicht und sagt das auch.
 ## Datenmodell (localStorage)
 
 `merkzirkus.data.v1`: `{schema, cur, profiles: [{id, name, age: 'k1'|'k2'|'e',
-levels: {spiel: stufe}, stats: {spiel: {n, ok, best}}, stars}]}`
+levels: {spiel: stufe}, stats: {spiel: {n, ok, best}}, stars,
+palaces: [{id, name, stations: [text], last: {list, part, ts, right, n}}],
+lists: [{id, name, items: [text]}]}]}`
+
+`palaces` und `lists` gibt es seit v1.1; sie fehlen in älteren Ständen und
+werden beim ersten Öffnen des Merkpalasts angelegt (rein additiv, deshalb
+weiter `v1`). `stats.palast` zählt die Merkpalast-Runden.
 
 Es gibt keine Brücke zu Android und kein Backup: Der Spielstand liegt nur
 auf dem Gerät.
