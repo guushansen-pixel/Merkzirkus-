@@ -1,5 +1,9 @@
 # Merkzirkus
 
+> **Stillgelegt (2026-12-05), nur noch Archiv.** Lebt in [zirkus](../zirkus) (Bereich Merken).
+> Am Pixel per `pm uninstall -k` entfernt (App-Daten bleiben bis zur nächsten Installation erhalten).
+> Nicht weiterentwickeln.
+
 Offline-Android-App: Gedächtnistraining mit Merktechniken und schrägen
 Merkaufgaben für Kinder und Erwachsene. Reine Web-App in einer Datei, die
 per [apk-builder](../apk-builder) zur APK wird. Spiele, Stufenregeln und
